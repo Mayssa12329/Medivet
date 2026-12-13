@@ -21,19 +21,19 @@ medivet-connect/
 ├── postman/
 │   └── medivet-connect.postman_collection.json # Collection de tests automatisés
 │
-├── auth-service/                  # Microservice 1 (Port 8081)
+├── backend/auth-service/                  # Microservice 1 (Port 8081)
 │   ├── Dockerfile
 │   ├── pom.xml
 │   ├── openapi.yml
 │   └── src/
 │
-├── petpass-service/               # Microservice 2 (Port 8082)
+├── backend/petpass-service/               # Microservice 2 (Port 8082)
 │   ├── Dockerfile
 │   ├── pom.xml
 │   ├── openapi.yml
 │   └── src/
 │
-└── vetbooking-service/            # Microservice 3 (Port 8083)
+└── backend/vetbooking-service/            # Microservice 3 (Port 8083)
     ├── Dockerfile
     ├── pom.xml
     ├── openapi.yml
@@ -52,7 +52,7 @@ medivet-connect/
   * Authentification JWT (US02)
   * Gestion du profil utilisateur connecté (US03)
   * Administration des rôles (US04) et réinitialisation de mot de passe (US05)
-* **Contrat d'API** : `auth-service/openapi.yml`
+* **Contrat d'API** : `backend/auth-service/openapi.yml`
 
 ### Microservice 2 : PetPass Service (`petpass-service`)
 * **Port** : `8082`
@@ -62,7 +62,7 @@ medivet-connect/
   * Fiches médicales et actes cliniques (US09)
   * Carnet de vaccination et historique (US10)
   * Consentements et autorisations d'accès vétérinaires (US12 / RM09)
-* **Contrat d'API** : `petpass-service/openapi.yml`
+* **Contrat d'API** : `backend/petpass-service/openapi.yml`
 
 ### Microservice 3 : VetBooking Service (`vetbooking-service`)
 * **Port** : `8083`
@@ -72,7 +72,7 @@ medivet-connect/
   * Gestion des créneaux de consultation de 30 min (US14)
   * Prise de rendez-vous avec verrou d'unicité (US15 / RM06 / RM07)
   * File d'attente prioritaire FIFO (US16 / RM08)
-* **Contrat d'API** : `vetbooking-service/openapi.yml`
+* **Contrat d'API** : `backend/vetbooking-service/openapi.yml`
 
 ---
 

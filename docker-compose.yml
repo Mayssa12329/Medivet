@@ -24,7 +24,7 @@ services:
 
   auth-service:
     build:
-      context: ./auth-service
+      context: ./backend/auth-service
       dockerfile: Dockerfile
     container_name: auth-service
     restart: unless-stopped
@@ -79,7 +79,7 @@ services:
 
   petpass-service:
     build:
-      context: ./petpass-service
+      context: ./backend/petpass-service
       dockerfile: Dockerfile
     container_name: petpass-service
     restart: unless-stopped
@@ -137,7 +137,7 @@ services:
 
   vetbooking-service:
     build:
-      context: ./vetbooking-service
+      context: ./backend/vetbooking-service
       dockerfile: Dockerfile
     container_name: vetbooking-service
     restart: unless-stopped
@@ -183,7 +183,7 @@ services:
       - "5434:5432"
     volumes:
       - helpanimal_db_data:/var/lib/postgresql/data
-      - ./helpanimal-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./backend/helpanimal-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U helpanimal_user -d helpanimal_db"]
       interval: 5s
@@ -194,7 +194,7 @@ services:
 
   helpanimal-service:
     build:
-      context: ./helpanimal-service
+      context: ./backend/helpanimal-service
       dockerfile: Dockerfile
     container_name: helpanimal-service
     restart: unless-stopped
@@ -247,7 +247,7 @@ services:
       - "5435:5432"
     volumes:
       - adoptanimal_db_data:/var/lib/postgresql/data
-      - ./adoptanimal-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./backend/adoptanimal-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U adoptanimal_user -d adoptanimal_db"]
       interval: 5s
@@ -258,7 +258,7 @@ services:
 
   adoptanimal-service:
     build:
-      context: ./adoptanimal-service
+      context: ./backend/adoptanimal-service
       dockerfile: Dockerfile
     container_name: adoptanimal-service
     restart: unless-stopped
@@ -319,7 +319,7 @@ services:
 
   vetpharma-service:
     build:
-      context: ./vetpharma-service
+      context: ./backend/vetpharma-service
       dockerfile: Dockerfile
     container_name: vetpharma-service
     restart: unless-stopped
@@ -373,7 +373,7 @@ services:
 
   rescuecoordination-service:
     build:
-      context: ./rescuecoordination-service
+      context: ./backend/rescuecoordination-service
       dockerfile: Dockerfile
     container_name: rescuecoordination-service
     restart: unless-stopped
@@ -434,7 +434,7 @@ services:
 
   notification-service:
     build:
-      context: ./notification-service
+      context: ./backend/notification-service
       dockerfile: Dockerfile
     container_name: notification-service
     restart: unless-stopped
@@ -489,7 +489,7 @@ services:
 
   admin-service:
     build:
-      context: ./admin-service
+      context: ./backend/admin-service
       dockerfile: Dockerfile
     container_name: admin-service
     restart: unless-stopped
@@ -551,7 +551,7 @@ services:
 
   vetinterop-service:
     build:
-      context: ./vetinterop-service
+      context: ./backend/vetinterop-service
       dockerfile: Dockerfile
     container_name: vetinterop-service
     restart: unless-stopped
@@ -574,7 +574,7 @@ services:
   # ============================================================
   api-gateway:
     build:
-      context: ./api-gateway
+      context: ./backend/api-gateway
       dockerfile: Dockerfile
     container_name: api-gateway
     restart: unless-stopped

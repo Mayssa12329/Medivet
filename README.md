@@ -183,7 +183,7 @@ Voir aussi : `COMPTES_VETERINAIRES.md`.
 Exemple pour lancer un microservice :
 
 ```bash
-mvn spring-boot:run -pl auth-service
+mvn spring-boot:run -pl backend/auth-service
 ```
 
 Compilation globale :
@@ -216,17 +216,18 @@ Il exécute les scénarios principaux via l'API Gateway (inscription/authentific
 
 ```text
 medivet-local-integration/
-├── api-gateway/                    # Passerelle API (Spring Cloud Gateway)
-├── auth-service/                   # Authentification & utilisateurs
-├── petpass-service/                # Carnet de santé animal
-├── vetbooking-service/             # Rendez-vous vétérinaires
-├── helpanimal-service/             # Signalements / secours
-├── adoptanimal-service/            # Adoption
-├── rescuecoordination-service/     # Missions de secours (REST + gRPC)
-├── vetpharma-service/              # Produits vétérinaires (REST + gRPC)
-├── notification-service/           # Notifications (RabbitMQ)
-├── admin-service/                  # Administration & audit
-├── vetinterop-service/             # Registre d'identité (SOAP)
+├── backend/                        # Tous les microservices Spring Boot
+│   ├── api-gateway/                # Passerelle API (Spring Cloud Gateway)
+│   ├── auth-service/               # Authentification & utilisateurs
+│   ├── petpass-service/            # Carnet de santé animal
+│   ├── vetbooking-service/         # Rendez-vous vétérinaires
+│   ├── helpanimal-service/         # Signalements / secours
+│   ├── adoptanimal-service/        # Adoption
+│   ├── rescuecoordination-service/ # Missions de secours (REST + gRPC)
+│   ├── vetpharma-service/          # Produits vétérinaires (REST + gRPC)
+│   ├── notification-service/       # Notifications (RabbitMQ)
+│   ├── admin-service/              # Administration & audit
+│   └── vetinterop-service/         # Registre d'identité (SOAP)
 ├── frontend/                       # Application Angular
 ├── docs/                           # Architecture, scénarios, rapports
 ├── postman/                        # Collections Postman

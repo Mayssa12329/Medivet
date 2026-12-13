@@ -13,17 +13,17 @@
     <description>Parent Aggregator POM pour les microservices MediVet</description>
 
     <modules>
-        <module>auth-service</module>
-        <module>petpass-service</module>
-        <module>vetbooking-service</module>
-        <module>helpanimal-service</module>
-        <module>adoptanimal-service</module>
-        <module>rescuecoordination-service</module>
-        <module>notification-service</module>
-        <module>admin-service</module>
-        <module>vetpharma-service</module>
-        <module>vetinterop-service</module>
-        <module>api-gateway</module>
+        <module>backend/auth-service</module>
+        <module>backend/petpass-service</module>
+        <module>backend/vetbooking-service</module>
+        <module>backend/helpanimal-service</module>
+        <module>backend/adoptanimal-service</module>
+        <module>backend/rescuecoordination-service</module>
+        <module>backend/notification-service</module>
+        <module>backend/admin-service</module>
+        <module>backend/vetpharma-service</module>
+        <module>backend/vetinterop-service</module>
+        <module>backend/api-gateway</module>
     </modules>
 
     <properties>
