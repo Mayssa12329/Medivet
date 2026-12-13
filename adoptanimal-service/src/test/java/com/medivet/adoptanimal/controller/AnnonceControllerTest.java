@@ -9,7 +9,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.medivet.adoptanimal.model.Annonce;
 import com.medivet.adoptanimal.model.StatutAnnonce;
 import com.medivet.adoptanimal.exception.RessourceIntrouvableException;
+import com.medivet.adoptanimal.security.JetonPublication;
 import com.medivet.adoptanimal.service.AnnonceService;
+
+import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -24,10 +27,47 @@ class AnnonceControllerTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean AnnonceService annonceService;
+    @MockitoBean JetonPublication jetonPublication;
 
     private static final String CORPS_VALIDE = """
             {"animalId":1,"puce":"250268500123456","nom":"Rex","espece":"CHIEN",
              "ageEstime":3,"localisation":"Tunis","refugeId":10}""";
+
+    @Test
+    void publier_proprietaire_renvoie201EtLocation() throws Exception {
+        when(jetonPublication.utilisateurAutorise())
+                .thenReturn(Optional.of(new JetonPublication.UtilisateurCourant(1L, "UTILISATEUR")));
+        Annonce annonce = new Annonce();
+        annonce.setId(7L);
+        annonce.setStatut(StatutAnnonce.ACTIVE);
+        when(annonceService.publier(any(), any())).thenReturn(annonce);
+
+        mvc.perform(post("/api/v1/annonces").contentType(MediaType.APPLICATION_JSON).content(CORPS_VALIDE))
+                .andExpect(status().isCreated())
+                .andExpect(header().exists("Location"))
+                .andExpect(jsonPath("$.statut").value("ACTIVE"));
+    }
+
+    @Test
+    void publier_veterinaire_renvoie201() throws Exception {
+        when(jetonPublication.utilisateurAutorise())
+                .thenReturn(Optional.of(new JetonPublication.UtilisateurCourant(2L, "VETERINAIRE")));
+        Annonce annonce = new Annonce();
+        annonce.setId(8L);
+        annonce.setStatut(StatutAnnonce.ACTIVE);
+        when(annonceService.publier(any(), any())).thenReturn(annonce);
+
+        mvc.perform(post("/api/v1/annonces").contentType(MediaType.APPLICATION_JSON).content(CORPS_VALIDE))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void publier_roleNonAutorise_renvoie403() throws Exception {
+        when(jetonPublication.utilisateurAutorise()).thenReturn(Optional.empty());
+
+        mvc.perform(post("/api/v1/annonces").contentType(MediaType.APPLICATION_JSON).content(CORPS_VALIDE))
+                .andExpect(status().isForbidden());
+    }
 
     @Test
     void publier_puceInvalide_renvoie400AvecDetails() throws Exception {
@@ -40,6 +80,8 @@ class AnnonceControllerTest {
 
     @Test
     void publier_valide_renvoie201EtLocation() throws Exception {
+        when(jetonPublication.utilisateurAutorise())
+                .thenReturn(Optional.of(new JetonPublication.UtilisateurCourant(1L, "UTILISATEUR")));
         Annonce annonce = new Annonce();
         annonce.setId(7L);
         annonce.setStatut(StatutAnnonce.ACTIVE);

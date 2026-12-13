@@ -1,182 +1,259 @@
-# MediVet Connect 🐾
+# MediVet Connect — Version finale
 
-> **Soigner, secourir, adopter : un seul réseau unifié pour les animaux**
+Plateforme distribuée de gestion vétérinaire et de protection animale basée sur une architecture **microservices Spring Boot** (backend) et une interface **Angular** (frontend).
 
-MediVet Connect est une plateforme distribuée basée sur une **architecture microservices** moderne. Elle facilite la collaboration entre propriétaires d'animaux, vétérinaires, bénévoles, refuges et services de secours.
+> Dépôt : https://github.com/Mayssa12329/Medivet.git  
+> Branche : `main`
 
----
+## Sommaire
 
-## 🏗️ Architecture Globale du Projet
+- [Présentation](#présentation)
+- [Fonctionnalités principales](#fonctionnalités-principales)
+- [Architecture](#architecture)
+- [Stack technique](#stack-technique)
+- [Prérequis](#prérequis)
+- [Démarrage rapide (Docker Compose)](#démarrage-rapide-docker-compose)
+- [Accès utiles](#accès-utiles)
+- [Comptes de test](#comptes-de-test)
+- [Exécution locale (sans Docker)](#exécution-locale-sans-docker-service-par-service)
+- [Vérification E2E](#vérification-e2e)
+- [Structure du projet](#structure-du-projet)
+- [Configuration](#configuration-variables-denvironnement)
+- [Documentation complémentaire](#documentation-complémentaire)
 
-Le projet suit le pattern **Database-per-Service**, garantissant l'indépendance, la résilience et la scalabilité de chaque domaine métier. Aucun microservice n'accède directement à la base de données d'un autre ; toutes les communications inter-services s'effectuent via **REST**, **SOAP**, et propagation de jetons de sécurité **JWT**.
+## Présentation
+
+**MediVet Connect** centralise les interactions entre propriétaires d'animaux, vétérinaires, bénévoles/refuges et administrateurs autour d'un même écosystème :
+
+- gestion des comptes et des rôles (JWT) ;
+- carnet de santé numérique des animaux (PetPass) ;
+- prise de rendez-vous vétérinaires ;
+- signalement d'animaux en détresse et coordination des missions de secours ;
+- adoption (annonces, candidatures, rencontres) ;
+- catalogue produits vétérinaires (VetPharma) ;
+- notifications et audit administrateur.
+
+L'architecture applique le principe **Database-per-Service** : chaque microservice possède sa propre base PostgreSQL. Les échanges inter-services se font via **REST**, **gRPC**, **SOAP** et un bus d'événements **RabbitMQ**.
+
+## Fonctionnalités principales
+
+- **Authentification & utilisateurs** : inscription, connexion, JWT, profil, gestion des rôles, validation des comptes professionnels.
+- **PetPass** : création/gestion des animaux, dossier médical, vaccinations, autorisations d'accès vétérinaire.
+- **VetBooking** : gestion des créneaux, réservation/annulation de rendez-vous, file d'attente.
+- **HelpAnimal** : signalement d'un animal (photo + géolocalisation), suivi du dossier, clôture du sauvetage.
+- **RescueCoordination** : création/suivi des missions de secours, assignation d'intervenants (gRPC).
+- **AdoptAnimal** : publication d'annonces, candidatures, rencontres, vérification d'éligibilité et d'identité (SOAP VetInterop).
+- **VetPharma** : gestion du catalogue produits (REST + gRPC).
+- **Notification** : consommation des événements métier (RabbitMQ) et consultation des notifications.
+- **Admin** : supervision, modération, orchestration et journal d'audit.
+- **API Gateway** : point d'entrée unique (`/api/**`) avec routage vers les microservices.
+- **Frontend Angular** : interface web unifiée (dashboard, pets, booking, adoption, secours, admin, etc.).
+
+## Architecture
 
 ```text
-medivet-local-integration/
-├── pom.xml                                  # Parent Aggregator POM multi-modules
-├── docker-compose.yml                       # Orchestration complète (5 microservices + 5 bases PostgreSQL)
-├── README.md                                # Documentation générale
-├── docs/                                    # Documentation d'architecture & rapports
-├── postman/                                 # Collections de tests Postman automatisés
-│
-├── auth-service/                            # Microservice 1 : Authentification & Utilisateurs
-│   ├── Dockerfile                           # Port 8081 | DB: 5431 (auth_db)
-│   ├── contract/openapi.yml
-│   └── src/main/java/com/medivet/authentification/
-│
-├── petpass-service/                         # Microservice 2 : PetPass - Santé Animale & Carnet Médical
-│   ├── Dockerfile                           # Port 8082 | DB: 5432 (petpass_db)
-│   ├── contract/openapi.yml
-│   └── src/main/java/com/medivet/petpass/
-│
-├── vetbooking-service/                      # Microservice 3 : VetBooking - Prise de Rendez-vous
-│   ├── Dockerfile                           # Port 8083 | DB: 5433 (vetbooking_db)
-│   ├── contract/openapi.yml
-│   └── src/main/java/com/medivet/vetbooking/
-│
-├── helpanimal-service/                      # Microservice 4 : HelpAnimal - Signalement & Secours
-│   ├── Dockerfile                           # Port 8084 | DB: 5434 (helpanimal_db)
-│   ├── contract/openapi.yml
-│   └── src/main/java/com/medivet/helpanimal/
-│
-└── adoptanimal-service/                     # Microservice 5 : AdoptAnimal - Adoptions & Candidatures
-    ├── Dockerfile                           # Port 8085 | DB: 5435 (adoptanimal_db)
-    ├── contract/openapi.yml
-    └── src/main/java/com/medivet/adoptanimal/
+[Frontend Angular :4200]
+          |
+          v
+[API Gateway :8080]  ---- JWT / routage /api/v1/**
+   |      |      |      |      |      |      |      |      |
+ auth  petpass vetbook help  adopt rescue vetpharma notif  admin
+ 8081   8082    8083   8084  8085  8086    8087    8088   8089
+   |      |      |      |      |      |      |      |      |
+ auth_db pet_db vet_db help_db adopt rescue vet_db notif admin_db
+                                        db            db
+
+Services transverses : RabbitMQ (5672/15672), VetInterop SOAP (8090), PostgreSQL (une DB par service)
 ```
 
----
+### Microservices et ports
 
-## 📊 Matrice des Microservices & Ports
+| Service | Rôle | Port(s) | Base de données (hôte:conteneur) |
+|---|---|---:|---|
+| `api-gateway` | Point d'entrée unique, routage API | 8080 | - |
+| `auth-service` | Authentification, JWT, utilisateurs, rôles | 8081 | `5431:5432` (`auth_db`) |
+| `petpass-service` | Animaux, carnet médical, vaccins, autorisations | 8082 | `5432:5432` (`petpass_db`) |
+| `vetbooking-service` | Vétérinaires, créneaux, rendez-vous, file d'attente | 8083 | `5453:5432` (`vetbooking_db`) |
+| `helpanimal-service` | Signalements, photos, suivi de secours | 8084 | `5434:5432` (`helpanimal_db`) |
+| `adoptanimal-service` | Annonces d'adoption, candidatures, rencontres | 8085 | `5435:5432` (`adoptanimal_db`) |
+| `rescuecoordination-service` | Missions de secours (REST + gRPC) | 8086 / 9090(gRPC) | `5437:5432` (`rescue_db`) |
+| `vetpharma-service` | Catalogue produits (REST + gRPC) | 8087 / 9091(gRPC) | `5436:5432` (`vetpharma_db`) |
+| `notification-service` | Notifications et préférences (consommateur RabbitMQ) | 8088 | `5439:5432` (`notification_db`) |
+| `admin-service` | Administration, orchestration, audit | 8089 | `5440:5432` (`admin_db`) |
+| `vetinterop-service` | Registre d'identité/puces (SOAP + API REST) | 8090 | `5438:5432` (`vetinterop_db`) |
+| `frontend` | Interface web Angular | 4200 | - |
+| `rabbitmq` | Bus d'événements (AMQP + UI management) | 5672 / 15672 | - |
 
-| Microservice | Port HTTP | Port PostgreSQL | Base de Données | Rôle Principal |
-| :--- | :---: | :---: | :--- | :--- |
-| **`auth-service`** | `8081` | `5431` | `auth_db` | Inscription, connexion, émission JWT, gestion des profils & rôles |
-| **`petpass-service`** | `8082` | `5432` | `petpass_db` | Carnet de santé numérique, actes médicaux, vaccins, autorisations d'accès |
-| **`vetbooking-service`** | `8083` | `5433` | `vetbooking_db` | Gestion des créneaux, prise de RDV, annulation, liste d'attente (FIFO) |
-| **`helpanimal-service`** | `8084` | `5434` | `helpanimal_db` | Signalement d'animaux blessés avec photo et géolocalisation, suivi |
-| **`adoptanimal-service`** | `8085` | `5435` | `adoptanimal_db` | Publication d'annonces d'adoption, candidatures, vérification d'éligibilité |
+### Communications inter-services
 
----
+- **REST** : appels synchrones entre services (ex. auth ↔ petpass/vetbooking, vetbooking → petpass, helpanimal → petpass, etc.).
+- **gRPC** : RescueCoordination (missions) et VetPharma (produits), avec jeton interne partagé.
+- **SOAP** : VetInterop pour la vérification d'identité de puce (adoptanimal/petpass).
+- **RabbitMQ** : publication/consommation d'événements métier (notifications, audit, changements d'état).
+- **Sécurité** : JWT pour les endpoints protégés, contrôle des rôles (`PROPRIETAIRE`, `VETERINAIRE`, `ADMINISTRATEUR`).
 
-## 🔗 Interconnexions Inter-services & Règles Métier
+## Stack technique
 
+- **Backend** : Java 17, Spring Boot 3, Spring Security (JWT), Spring Data JPA, Spring Cloud Gateway
+- **Base de données** : PostgreSQL 16 (une instance par service)
+- **Messagerie** : RabbitMQ (AMQP)
+- **Interopérabilité** : REST, gRPC, SOAP/WSDL
+- **Frontend** : Angular 21, TypeScript, RxJS
+- **Conteneurisation** : Docker, Docker Compose
+- **Documentation API** : OpenAPI/Swagger (springdoc)
+- **Tests / vérification** : Postman, script PowerShell E2E (`e2e-verification.ps1`)
+
+## Prérequis
+
+- **Docker** et **Docker Compose** (recommandé pour lancer tout le projet)
+- **Java 17+** et **Maven 3.9+** (pour exécution locale hors Docker)
+- **Node.js 20+** et **npm** (pour lancer le frontend en local)
+
+## Démarrage rapide (Docker Compose)
+
+1. Cloner le dépôt :
+
+```bash
+git clone https://github.com/Mayssa12329/Medivet.git
+cd Medivet
+git checkout main
 ```
-                    ┌───────────────────────────┐
-                    │       auth-service        │
-                    │         (Port 8081)       │
-                    └───────────┬───┬───────────┘
-     JWT / Moi Animaux (REST)   │   │  JWT / Moi RDV (REST)
-             ┌──────────────────┘   └──────────────────┐
-             ▼                                         ▼
-┌───────────────────────────┐         ┌───────────────────────────┐
-│      petpass-service      │◄────────┤    vetbooking-service     │
-│        (Port 8082)        │ Valide  │        (Port 8083)        │
-└──────▲─────────────▲──────┘ petId   └───────────────────────────┘
-       │             │
-       │             │ Éligibilité médicale
-       │             │ (Vaccination + Santé)
-       │             │
-┌──────┴────────────┐└─────────────────────────────────┐
-│ helpanimal-service│         ┌────────────────────────┴──┐
-│    (Port 8084)    │         │    adoptanimal-service    │
-│ Sauvetage terminé │         │        (Port 8085)        │
-│ crée animal/actes │         └────────────────┬──────────┘
-└───────────────────┘                          │
-                                               │ Vérifie puce (SOAP)
-                                               ▼
-                                      ┌───────────────────┐
-                                      │ vetinterop-service│
-                                      │ (SOAP / Simulée)  │
-                                      └───────────────────┘
+
+2. (Optionnel) Créer un fichier `.env` à partir du modèle :
+
+```bash
+cp .env.example .env
 ```
 
-1. **`auth-service` ➔ `petpass-service` & `vetbooking-service` (REST + JWT)** :
-   * L'endpoint centralisé `/api/utilisateurs/moi/animaux` agrège en temps réel les animaux du propriétaire connecté depuis PetPass.
-   * L'endpoint `/api/utilisateurs/moi/rendez-vous` agrège ses rendez-vous depuis VetBooking.
-2. **`vetbooking-service` ➔ `petpass-service` (REST + JWT)** :
-   * Lors de la prise de RDV (`POST /api/v1/appointments`), VetBooking vérifie obligatoirement que le `petId` existe dans PetPass (`404` si introuvable).
-   * À la réservation, il crée automatiquement une autorisation vétérinaire d'accès (`/vet-authorizations`).
-   * À la complétion du RDV, il enregistre l'acte dans le carnet médical PetPass (`/medical-records`).
-3. **`helpanimal-service` ➔ `petpass-service` (REST)** :
-   * Dès qu'un sauvetage passe au statut `TERMINE`, HelpAnimal crée automatiquement l'animal secouru et ouvre un dossier médical dans PetPass (**Scénario SC3**).
-4. **`adoptanimal-service` ➔ `petpass-service` (REST + JWT)** :
-   * Avant de publier une annonce d'adoption, vérifie que l'animal a ses vaccins à jour et un état de santé favorable (**Règle RM12**).
-5. **`adoptanimal-service` ➔ `vetinterop-service` (SOAP / WSDL / XML)** :
-   * Vérification de la puce d'identification via l'opération SOAP `VerifyAnimalIdentity` avec gestion des pannes et circuit breaker Resilience4j (**Règles RM10 & RM13**).
-
----
-
-## 🚀 Guide de Démarrage Rapide
-
-### Prérequis
-* **Docker & Docker Compose** (version 20+)
-* **Java 17 (JDK 17)**
-* **Maven 3.9+**
-
-### 1. Démarrage de tous les services avec Docker Compose
-Pour démarrer les 5 microservices et leurs 5 bases de données isolées en une seule commande :
+3. Construire et démarrer tous les services :
 
 ```bash
 docker compose up -d --build
 ```
 
-Pour vérifier que tous les conteneurs sont sains et actifs :
+4. Vérifier l'état des conteneurs :
+
 ```bash
 docker compose ps
 ```
 
-### 2. Démarrage individuel en local (Maven)
-Vous pouvez également démarrer un microservice spécifique en ligne de commande :
+5. Arrêter le projet :
 
 ```bash
-# Exemple pour Auth Service
-mvn spring-boot:run -pl auth-service
-
-# Exemple pour PetPass Service
-mvn spring-boot:run -pl petpass-service
+docker compose down
 ```
 
-### 3. Compilation globale et tests
+> Au premier démarrage, la construction Maven/Angular peut prendre plusieurs minutes.
+
+## Accès utiles
+
+| Composant | URL |
+|---|---|
+| Frontend | http://localhost:4200 |
+| API Gateway | http://localhost:8080 |
+| Swagger Auth | http://localhost:8081/swagger-ui/index.html |
+| Swagger PetPass | http://localhost:8082/swagger-ui/index.html |
+| Swagger VetBooking | http://localhost:8083/swagger-ui/index.html |
+| Swagger HelpAnimal | http://localhost:8084/swagger-ui/index.html |
+| Swagger AdoptAnimal | http://localhost:8085/swagger-ui/index.html |
+| Swagger RescueCoordination | http://localhost:8086/swagger-ui/index.html |
+| Swagger VetPharma | http://localhost:8087/swagger-ui/index.html |
+| Swagger Notification | http://localhost:8088/swagger-ui/index.html |
+| Swagger Admin | http://localhost:8089/swagger-ui/index.html |
+| RabbitMQ Management | http://localhost:15672 (medivet / medivet_password par défaut) |
+
+## Comptes de test
+
+### Administrateur (créé au démarrage si seed activé)
+
+- Email : `admin@medivet.fr`
+- Mot de passe : `Admin@123`
+
+> Configurable via les variables `MEDIVET_SEED_ADMIN_*` dans `docker-compose.yml` / `.env`.
+
+### Vétérinaires (comptes de test)
+
+- `vet.test@medivet.fr` / `password123`
+- `vet2@medivet.fr` / `password123`
+
+Voir aussi : `COMPTES_VETERINAIRES.md`.
+
+## Exécution locale (sans Docker, service par service)
+
+Exemple pour lancer un microservice :
+
+```bash
+mvn spring-boot:run -pl auth-service
+```
+
+Compilation globale :
+
 ```bash
 mvn clean test-compile
 ```
 
----
+Frontend (développement) :
 
-## 📖 Swagger UI & Documentation OpenAPI
-
-Après démarrage des conteneurs, les documentations interactives Swagger UI sont immédiatement accessibles :
-
-* 🔐 **Auth Service** : [http://localhost:8081/swagger-ui/index.html](http://localhost:8081/swagger-ui/index.html)
-* 🐶 **PetPass Service** : [http://localhost:8082/swagger-ui/index.html](http://localhost:8082/swagger-ui/index.html)
-* 📅 **VetBooking Service** : [http://localhost:8083/swagger-ui/index.html](http://localhost:8083/swagger-ui/index.html)
-* 🚑 **HelpAnimal Service** : [http://localhost:8084/swagger-ui/index.html](http://localhost:8084/swagger-ui/index.html)
-* 🏡 **AdoptAnimal Service** : [http://localhost:8085/swagger-ui/index.html](http://localhost:8085/swagger-ui/index.html)
-
-Pour chaque service, le bouton **Authorize** permet d'injecter le jeton `Bearer <token>` pour tester les routes sécurisées.
-
----
-
-## 🧪 Scénario de Test de Bout en Bout
-
-### 1. Connexion & Récupération du JWT
 ```bash
-curl -X POST http://localhost:8081/api/auth/connexion \
-  -H "Content-Type: application/json" \
-  -d '{"email":"jean.dupont@test.com","motDePasse":"Password123!"}'
-```
-*Copiez le `token` reçu dans la réponse.*
-
-### 2. Consultation des animaux de l'utilisateur connecté (Agrégation inter-services)
-```bash
-curl -X GET http://localhost:8081/api/utilisateurs/moi/animaux \
-  -H "Authorization: Bearer <VOTRE_TOKEN>"
+cd frontend
+npm install
+npm start
 ```
 
-### 3. Réservation d'un rendez-vous avec vérification d'animal
-```bash
-curl -X POST http://localhost:8083/api/v1/appointments \
-  -H "Authorization: Bearer <VOTRE_TOKEN>" \
-  -H "Content-Type: application/json" \
-  -d '{"slotId":1,"ownerId":1,"petId":1,"consultationType":"GENERAL","reason":"Visite de contrôle"}'
+Le frontend utilise un proxy (`proxy.conf.json`) vers l'API Gateway (`http://localhost:8080`).
+
+## Vérification E2E
+
+Un script de vérification bout en bout est fourni :
+
+```powershell
+./e2e-verification.ps1
 ```
+
+Il exécute les scénarios principaux via l'API Gateway (inscription/authentification, flux métier inter-services, etc.).
+
+## Structure du projet
+
+```text
+medivet-local-integration/
+├── api-gateway/                    # Passerelle API (Spring Cloud Gateway)
+├── auth-service/                   # Authentification & utilisateurs
+├── petpass-service/                # Carnet de santé animal
+├── vetbooking-service/             # Rendez-vous vétérinaires
+├── helpanimal-service/             # Signalements / secours
+├── adoptanimal-service/            # Adoption
+├── rescuecoordination-service/     # Missions de secours (REST + gRPC)
+├── vetpharma-service/              # Produits vétérinaires (REST + gRPC)
+├── notification-service/           # Notifications (RabbitMQ)
+├── admin-service/                  # Administration & audit
+├── vetinterop-service/             # Registre d'identité (SOAP)
+├── frontend/                       # Application Angular
+├── docs/                           # Architecture, scénarios, rapports
+├── postman/                        # Collections Postman
+├── docker-compose.yml              # Orchestration complète
+├── .env.example                    # Exemple de configuration
+├── e2e-verification.ps1            # Script de vérification E2E
+└── pom.xml                         # POM parent (multi-modules Maven)
+```
+
+## Configuration (variables d'environnement)
+
+Les principales variables sont documentées dans `.env.example` (ports DB, identifiants DB, secrets JWT, tokens internes, comptes seed, RabbitMQ, etc.).
+
+Points importants :
+
+- changer `JWT_SECRET` en environnement réel ;
+- changer les mots de passe DB/tokens internes par défaut ;
+- ne pas commiter de secrets (`.env` est prévu pour la config locale).
+
+## Documentation complémentaire
+
+- `docs/architecture.md` — vue d'architecture
+- `docs/scenarios/` — scénarios fonctionnels/E2E
+- `docs/rapport/` — livrables et rapport
+- `postman/` — collections de tests API
+- `COMPTES_VETERINAIRES.md` — comptes de test vétérinaires
+
+## Équipe / livraison
+
+Projet académique **MediVet Connect** (version finale intégrée), regroupant les modules Auth, PetPass, VetBooking, HelpAnimal, AdoptAnimal, RescueCoordination, VetPharma, Notification, Admin, VetInterop, API Gateway et Frontend.

@@ -46,6 +46,19 @@ export interface AnnonceFilters {
   ageMax?: number;
 }
 
+/** Miroir de AnnonceRequest (backend adoptanimal-service). */
+export interface AnnonceRequest {
+  animalId: number;
+  puce: string;
+  nom: string;
+  espece: string;
+  ageEstime?: number | null;
+  localisation?: string | null;
+  description?: string | null;
+  photoUrl?: string | null;
+  refugeId: number;
+}
+
 export type StatutCandidature = 'SOUMISE' | 'EN_EXAMEN' | 'ACCEPTEE' | 'REFUSEE';
 
 export type StatutRencontre = 'PLANIFIEE' | 'EFFECTUEE' | 'ANNULEE';
